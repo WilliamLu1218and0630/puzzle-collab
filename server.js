@@ -11,6 +11,16 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const rooms = new Map();
 
+function emitUserList(code) {
+  const room = rooms.get(code);
+  if (!room) return;
+  const list = [
+    { name: room.teacherName, role: 'teacher' },
+    ...room.students.map(s => ({ name: s.name, role: 'student' })),
+  ];
+  io.to(code).emit('user-list', list);
+}
+
 function generateCode() {
   let code;
   do {
@@ -27,6 +37,7 @@ io.on('connection', (socket) => {
     const code = generateCode();
     rooms.set(code, {
       teacher: socket.id,
+      teacherName: '老師',
       students: [],
       strokes: [],
       redoStacks: {},
@@ -35,6 +46,7 @@ io.on('connection', (socket) => {
     role = 'teacher';
     socket.join(code);
     callback({ code });
+    emitUserList(code);
   });
 
   socket.on('join-room', ({ code, name }, callback) => {
@@ -46,7 +58,7 @@ io.on('connection', (socket) => {
     socket.join(code);
     io.to(room.teacher).emit('student-joined', { id: socket.id, name: name || '匿名' });
     callback({ ok: true, strokes: room.strokes });
-    io.to(code).emit('user-count', room.students.length + 1);
+    emitUserList(code);
   });
 
   socket.on('frame', (data, ack) => {
@@ -142,7 +154,7 @@ io.on('connection', (socket) => {
     } else {
       room.students = room.students.filter(s => s.id !== socket.id);
       delete room.redoStacks[socket.id];
-      io.to(currentRoom).emit('user-count', room.students.length + 1);
+      emitUserList(currentRoom);
       io.to(room.teacher).emit('student-left', { id: socket.id });
       io.to(currentRoom).emit('laser-off', { userId: socket.id });
     }

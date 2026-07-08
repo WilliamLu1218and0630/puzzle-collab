@@ -127,6 +127,7 @@ function enterRoom() {
   room.classList.remove('hidden');
   $('#room-code').textContent = `房號 ${roomCode}`;
   $('#user-count').textContent = '1 人';
+  userList = [];
 
   if (role === 'teacher') {
     $$('.teacher-only').forEach(el => el.classList.remove('hidden'));
@@ -157,8 +158,8 @@ function selectTool(tool) {
   });
 
   const showFormat = TOOLS_WITH_COLOR.includes(tool);
-  $('#color-group').style.display = showFormat ? '' : 'none';
-  $('#size-group').style.display = (tool !== 'stamp' && tool !== 'laser') ? '' : 'none';
+  $('#color-group').classList.toggle('disabled', !showFormat);
+  $('#size-group').classList.toggle('disabled', tool === 'stamp' || tool === 'laser');
 
   closeAllDropdowns();
   updateCursor();
@@ -971,8 +972,32 @@ socket.on('delete-stroke', ({ id }) => {
   redrawAll();
 });
 
-socket.on('user-count', (count) => {
-  $('#user-count').textContent = `${count} 人`;
+let userList = [];
+
+socket.on('user-list', (list) => {
+  userList = list;
+  $('#user-count').textContent = `${list.length} 人`;
+  renderUserList();
+});
+
+function renderUserList() {
+  const pop = $('#user-list-popover');
+  pop.innerHTML = userList.map(u => {
+    const tag = u.role === 'teacher' ? ' <span class="role-tag">老師</span>' : '';
+    const name = u.name.replace(/</g, '&lt;');
+    return `<div class="user-list-item">${name}${tag}</div>`;
+  }).join('');
+}
+
+$('#user-count').addEventListener('click', (e) => {
+  e.stopPropagation();
+  $('#user-list-popover').classList.toggle('hidden');
+});
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.user-count-wrap')) {
+    $('#user-list-popover').classList.add('hidden');
+  }
 });
 
 socket.on('room-closed', () => {
