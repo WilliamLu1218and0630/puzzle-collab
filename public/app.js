@@ -40,7 +40,8 @@ let isDrawing = false;
 // Frame relay
 let localStream = null;
 let frameInterval = null;
-const FRAME_FPS = 5;
+let framePending = false;
+const FRAME_FPS = 3;
 
 // --- DOM ---
 const $ = (sel) => document.querySelector(sel);
@@ -178,13 +179,16 @@ function startFrameRelay() {
   const offCtx = offscreen.getContext('2d');
 
   frameInterval = setInterval(() => {
-    if (!localStream || !localVideo.videoWidth) return;
+    if (!localStream || !localVideo.videoWidth || framePending) return;
     offscreen.width = Math.min(localVideo.videoWidth, 1280);
     offscreen.height = Math.round(offscreen.width * localVideo.videoHeight / localVideo.videoWidth);
     offCtx.drawImage(localVideo, 0, 0, offscreen.width, offscreen.height);
     offscreen.toBlob((blob) => {
-      if (blob) socket.emit('frame', blob);
-    }, 'image/jpeg', 0.55);
+      if (!blob) return;
+      framePending = true;
+      socket.emit('frame', blob, () => { framePending = false; });
+      setTimeout(() => { framePending = false; }, 2000);
+    }, 'image/jpeg', 0.5);
   }, 1000 / FRAME_FPS);
 }
 

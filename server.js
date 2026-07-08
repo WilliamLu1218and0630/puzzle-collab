@@ -45,9 +45,10 @@ io.on('connection', (socket) => {
   });
 
   // Frame relay (teacher → students)
-  socket.on('frame', (data) => {
+  socket.on('frame', (data, ack) => {
     if (!currentRoom || role !== 'teacher') return;
-    socket.to(currentRoom).volatile.emit('frame', data);
+    socket.to(currentRoom).emit('frame', data);
+    if (typeof ack === 'function') ack();
   });
 
   // Drawing
