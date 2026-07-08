@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Puzzle Collab</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- 首頁：建房 / 加入 -->
+<div id="lobby">
+  <h1>Puzzle Collab</h1>
+  <p class="subtitle">即時協作畫板</p>
+  <div class="lobby-actions">
+    <button id="btn-create" class="btn primary">建立房間</button>
+    <div class="divider">或</div>
+    <div class="join-form">
+      <input id="input-code" type="text" maxlength="4" placeholder="輸入房號" inputmode="numeric">
+      <input id="input-name" type="text" maxlength="12" placeholder="你的名字（選填）">
+      <button id="btn-join" class="btn">加入房間</button>
+    </div>
+  </div>
+  <p id="lobby-error" class="error"></p>
+  <p id="conn-status" class="conn-status">連線中…</p>
+</div>
+
+<!-- 房間：畫板 -->
+<div id="room" class="hidden">
+  <div id="toolbar">
+    <div class="tool-group">
+      <button class="tool-btn active" data-tool="pen" title="畫筆">✏️</button>
+      <button class="tool-btn" data-tool="eraser" title="橡皮擦">🧹</button>
+      <button class="tool-btn" data-tool="undo" title="上一步">↩</button>
+      <button class="tool-btn teacher-only hidden" data-tool="clear" title="全部清除">🗑️</button>
+    </div>
+    <div class="tool-group colors">
+      <button class="color-btn active" data-color="#e74c3c" style="background:#e74c3c"></button>
+      <button class="color-btn" data-color="#2ecc71" style="background:#2ecc71"></button>
+      <button class="color-btn" data-color="#3498db" style="background:#3498db"></button>
+      <button class="color-btn" data-color="#f39c12" style="background:#f39c12"></button>
+      <button class="color-btn" data-color="#9b59b6" style="background:#9b59b6"></button>
+      <button class="color-btn" data-color="#1a1a2e" style="background:#1a1a2e"></button>
+    </div>
+    <div class="tool-group sizes">
+      <button class="size-btn" data-size="2">·</button>
+      <button class="size-btn active" data-size="4">●</button>
+      <button class="size-btn" data-size="8">⬤</button>
+    </div>
+    <div class="tool-group info">
+      <span id="room-code"></span>
+      <span id="user-count"></span>
+    </div>
+    <button id="btn-share" class="btn primary small teacher-only hidden">分享畫面</button>
+  </div>
+
+  <div id="canvas-wrap">
+    <video id="local-video" autoplay playsinline muted></video>
+    <img id="remote-img" alt="">
+    <canvas id="draw-canvas"></canvas>
+    <div id="waiting" class="hidden">等待老師分享畫面…</div>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
