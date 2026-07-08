@@ -28,25 +28,101 @@
 <!-- 房間：畫板 -->
 <div id="room" class="hidden">
   <div id="toolbar">
-    <div class="tool-group">
-      <button class="tool-btn active" data-tool="pen" title="畫筆">✏️</button>
-      <button class="tool-btn" data-tool="eraser" title="橡皮擦">🧹</button>
-      <button class="tool-btn" data-tool="undo" title="上一步">↩</button>
-      <button class="tool-btn teacher-only hidden" data-tool="clear" title="全部清除">🗑️</button>
+    <!-- 繪圖工具 -->
+    <div class="tool-group" id="tools-draw">
+      <button class="tool-btn active" data-tool="pen" title="畫筆">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
+      </button>
+      <button class="tool-btn" data-tool="highlighter" title="螢光筆">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.37 2.63L14 7l-1.59-1.59a2 2 0 00-2.82 0L8 7l9 9 1.59-1.59a2 2 0 000-2.82L17 10l4.37-4.37a2.12 2.12 0 10-3-3z"/><path d="M9 8L3 14l3 3 6-6"/><path d="M3 14l4 4"/></svg>
+      </button>
+      <button class="tool-btn" data-tool="arrow" title="箭頭">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="19" x2="19" y2="5"/><polyline points="12 5 19 5 19 12"/></svg>
+      </button>
+
+      <div class="tool-with-dropdown">
+        <button class="tool-btn" data-tool="shape" title="形狀">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
+          <span class="dropdown-arrow">▾</span>
+        </button>
+        <div class="dropdown hidden" id="shape-menu">
+          <button class="dropdown-item active" data-shape="rect">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="1"/></svg>
+            矩形
+          </button>
+          <button class="dropdown-item" data-shape="circle">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>
+            圓形
+          </button>
+          <button class="dropdown-item" data-shape="line">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="20" x2="20" y2="4"/></svg>
+            直線
+          </button>
+        </div>
+      </div>
+
+      <button class="tool-btn" data-tool="text" title="文字">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="12" y1="4" x2="12" y2="20"/><line x1="8" y1="20" x2="16" y2="20"/></svg>
+      </button>
+
+      <div class="tool-with-dropdown">
+        <button class="tool-btn" data-tool="stamp" title="圖章">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21h14"/><path d="M12 17a5 5 0 005-5c0-2-1-3-2-4l-3-5-3 5c-1 1-2 2-2 4a5 5 0 005 5z"/></svg>
+          <span class="dropdown-arrow">▾</span>
+        </button>
+        <div class="dropdown hidden" id="stamp-menu">
+          <button class="dropdown-item active" data-stamp="✓">✓ 正確</button>
+          <button class="dropdown-item" data-stamp="✗">✗ 錯誤</button>
+          <button class="dropdown-item" data-stamp="⭐">⭐ 優秀</button>
+          <button class="dropdown-item" data-stamp="❓">❓ 疑問</button>
+        </div>
+      </div>
+
+      <button class="tool-btn" data-tool="laser" title="雷射筆">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7" stroke-dasharray="3 3"/><line x1="12" y1="1" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="1" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="23" y2="12"/></svg>
+      </button>
+
+      <div class="tool-sep"></div>
+
+      <button class="tool-btn" data-tool="eraser" title="橡皮擦">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L14.6 1.6c.8-.8 2-.8 2.8 0l5 5c.8.8.8 2 0 2.8L12 20"/><path d="M6 11l7 7"/></svg>
+      </button>
     </div>
-    <div class="tool-group colors">
-      <button class="color-btn active" data-color="#e74c3c" style="background:#e74c3c"></button>
-      <button class="color-btn" data-color="#2ecc71" style="background:#2ecc71"></button>
-      <button class="color-btn" data-color="#3498db" style="background:#3498db"></button>
-      <button class="color-btn" data-color="#f39c12" style="background:#f39c12"></button>
-      <button class="color-btn" data-color="#9b59b6" style="background:#9b59b6"></button>
-      <button class="color-btn" data-color="#1a1a2e" style="background:#1a1a2e"></button>
+
+    <!-- 顏色 -->
+    <div class="tool-group colors" id="color-group">
+      <button class="color-btn active" data-color="#e74c3c" style="background:#e74c3c" title="紅"></button>
+      <button class="color-btn" data-color="#2ecc71" style="background:#2ecc71" title="綠"></button>
+      <button class="color-btn" data-color="#3498db" style="background:#3498db" title="藍"></button>
+      <button class="color-btn" data-color="#f39c12" style="background:#f39c12" title="橙"></button>
+      <button class="color-btn" data-color="#9b59b6" style="background:#9b59b6" title="紫"></button>
+      <button class="color-btn" data-color="#ecf0f1" style="background:#ecf0f1; border-color:#999" title="白"></button>
     </div>
-    <div class="tool-group sizes">
-      <button class="size-btn" data-size="2">·</button>
-      <button class="size-btn active" data-size="4">●</button>
-      <button class="size-btn" data-size="8">⬤</button>
+
+    <!-- 粗細 -->
+    <div class="tool-group sizes" id="size-group">
+      <button class="size-btn" data-size="2" title="細"><span class="size-dot" style="width:4px;height:4px"></span></button>
+      <button class="size-btn active" data-size="4" title="中"><span class="size-dot" style="width:8px;height:8px"></span></button>
+      <button class="size-btn" data-size="8" title="粗"><span class="size-dot" style="width:14px;height:14px"></span></button>
     </div>
+
+    <!-- 動作 -->
+    <div class="tool-group actions">
+      <button class="tool-btn" id="btn-undo" title="復原 (Ctrl+Z)">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+      </button>
+      <button class="tool-btn" id="btn-redo" title="重做 (Ctrl+Y)">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.13-9.36L23 10"/></svg>
+      </button>
+      <button class="tool-btn teacher-only hidden" id="btn-clear" title="全部清除">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V3h6v3"/></svg>
+      </button>
+      <button class="tool-btn" id="btn-save" title="存擋截圖">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      </button>
+    </div>
+
+    <!-- 房間資訊 -->
     <div class="tool-group info">
       <span id="room-code"></span>
       <span id="user-count"></span>
@@ -58,6 +134,7 @@
     <video id="local-video" autoplay playsinline muted></video>
     <img id="remote-img" alt="">
     <canvas id="draw-canvas"></canvas>
+    <canvas id="laser-canvas"></canvas>
     <div id="waiting" class="hidden">等待老師分享畫面…</div>
   </div>
 </div>

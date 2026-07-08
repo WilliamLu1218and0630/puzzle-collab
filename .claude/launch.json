@@ -2,11 +2,10 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "puzzle-collab",
+      "name": "liveboard",
       "runtimeExecutable": "node",
       "runtimeArgs": ["server.js"],
-      "port": 3000,
-      "cwd": "F:\\claude_code\\puzzle-collab"
+      "port": 3030
     }
   ]
 }

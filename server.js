@@ -25,7 +25,12 @@ io.on('connection', (socket) => {
 
   socket.on('create-room', (callback) => {
     const code = generateCode();
-    rooms.set(code, { teacher: socket.id, students: [], strokes: [] });
+    rooms.set(code, {
+      teacher: socket.id,
+      students: [],
+      strokes: [],
+      redoStacks: {},
+    });
     currentRoom = code;
     role = 'teacher';
     socket.join(code);
@@ -44,20 +49,19 @@ io.on('connection', (socket) => {
     io.to(code).emit('user-count', room.students.length + 1);
   });
 
-  // Frame relay (teacher → students)
   socket.on('frame', (data, ack) => {
     if (!currentRoom || role !== 'teacher') return;
     socket.to(currentRoom).emit('frame', data);
     if (typeof ack === 'function') ack();
   });
 
-  // Drawing
   socket.on('stroke', (stroke) => {
     if (!currentRoom) return;
     const room = rooms.get(currentRoom);
     if (!room) return;
     stroke.userId = socket.id;
     room.strokes.push(stroke);
+    if (room.redoStacks[socket.id]) room.redoStacks[socket.id] = [];
     socket.to(currentRoom).emit('stroke', stroke);
   });
 
@@ -67,9 +71,22 @@ io.on('connection', (socket) => {
     if (!room) return;
     const idx = room.strokes.findLastIndex(s => s.userId === socket.id);
     if (idx !== -1) {
-      room.strokes.splice(idx, 1);
+      const [removed] = room.strokes.splice(idx, 1);
+      if (!room.redoStacks[socket.id]) room.redoStacks[socket.id] = [];
+      room.redoStacks[socket.id].push(removed);
       io.to(currentRoom).emit('full-redraw', room.strokes);
     }
+  });
+
+  socket.on('redo', () => {
+    if (!currentRoom) return;
+    const room = rooms.get(currentRoom);
+    if (!room) return;
+    const stack = room.redoStacks[socket.id];
+    if (!stack || !stack.length) return;
+    const stroke = stack.pop();
+    room.strokes.push(stroke);
+    io.to(currentRoom).emit('full-redraw', room.strokes);
   });
 
   socket.on('clear-all', () => {
@@ -77,7 +94,41 @@ io.on('connection', (socket) => {
     const room = rooms.get(currentRoom);
     if (!room) return;
     room.strokes = [];
+    room.redoStacks = {};
     io.to(currentRoom).emit('full-redraw', []);
+  });
+
+  socket.on('laser-move', (pos) => {
+    if (!currentRoom) return;
+    socket.to(currentRoom).emit('laser-move', { userId: socket.id, ...pos });
+  });
+
+  socket.on('update-stroke', ({ id, updates }) => {
+    if (!currentRoom) return;
+    const room = rooms.get(currentRoom);
+    if (!room) return;
+    const stroke = room.strokes.find(s => s.id === id);
+    if (!stroke) return;
+    if (stroke.userId !== socket.id && socket.id !== room.teacher) return;
+    Object.assign(stroke, updates);
+    socket.to(currentRoom).emit('update-stroke', { id, updates });
+  });
+
+  socket.on('delete-stroke', ({ id }) => {
+    if (!currentRoom) return;
+    const room = rooms.get(currentRoom);
+    if (!room) return;
+    const idx = room.strokes.findIndex(s => s.id === id);
+    if (idx === -1) return;
+    const stroke = room.strokes[idx];
+    if (stroke.userId !== socket.id && socket.id !== room.teacher) return;
+    room.strokes.splice(idx, 1);
+    io.to(currentRoom).emit('delete-stroke', { id });
+  });
+
+  socket.on('laser-off', () => {
+    if (!currentRoom) return;
+    socket.to(currentRoom).emit('laser-off', { userId: socket.id });
   });
 
   socket.on('disconnect', () => {
@@ -90,8 +141,10 @@ io.on('connection', (socket) => {
       rooms.delete(currentRoom);
     } else {
       room.students = room.students.filter(s => s.id !== socket.id);
+      delete room.redoStacks[socket.id];
       io.to(currentRoom).emit('user-count', room.students.length + 1);
       io.to(room.teacher).emit('student-left', { id: socket.id });
+      io.to(currentRoom).emit('laser-off', { userId: socket.id });
     }
   });
 });

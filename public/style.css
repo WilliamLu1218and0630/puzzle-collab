@@ -12,7 +12,7 @@ body {
 
 .hidden { display: none !important; }
 
-/* Lobby */
+/* ── Lobby ── */
 #lobby {
   display: flex;
   flex-direction: column;
@@ -114,29 +114,37 @@ body {
 .conn-status.ok { color: #2ecc71; }
 .conn-status.fail { color: #e74c3c; }
 
-/* Room */
+/* ── Room ── */
 #room {
   display: flex;
   flex-direction: column;
   height: 100vh;
 }
 
-/* Toolbar */
+/* ── Toolbar ── */
 #toolbar {
   display: flex;
   align-items: center;
-  gap: 0.8rem;
-  padding: 0.4rem 0.8rem;
+  gap: 0.5rem;
+  padding: 0.35rem 0.6rem;
   background: #16162a;
   border-bottom: 1px solid #252545;
   flex-shrink: 0;
   min-height: 44px;
+  flex-wrap: wrap;
 }
 
 .tool-group {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.2rem;
+}
+
+.tool-sep {
+  width: 1px;
+  height: 22px;
+  background: #333;
+  margin: 0 0.2rem;
 }
 
 .tool-group.info {
@@ -166,14 +174,79 @@ body {
   align-items: center;
   justify-content: center;
   transition: background 0.12s, border-color 0.12s;
+  position: relative;
+}
+
+.tool-btn svg {
+  flex-shrink: 0;
 }
 
 .tool-btn:hover { background: #252545; }
 .tool-btn.active { background: #252545; border-color: #5b6eae; }
 
+.dropdown-arrow {
+  position: absolute;
+  bottom: 1px;
+  right: 2px;
+  font-size: 8px;
+  color: #888;
+  line-height: 1;
+}
+
+/* ── Dropdown menus ── */
+.tool-with-dropdown {
+  position: relative;
+}
+
+.dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 4px;
+  background: #1e1e38;
+  border: 1px solid #333;
+  border-radius: 8px;
+  padding: 4px;
+  z-index: 100;
+  min-width: 110px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+}
+
+.dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #ccc;
+  font-family: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.1s;
+}
+
+.dropdown-item:hover { background: #2a2a4a; }
+.dropdown-item.active { background: #2a2a4a; color: #fff; }
+
+.dropdown-item svg {
+  flex-shrink: 0;
+}
+
+/* ── Colors ── */
+.tool-group.colors {
+  gap: 0.25rem;
+  padding-left: 0.3rem;
+  border-left: 1px solid #333;
+  margin-left: 0.1rem;
+}
+
 .color-btn {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border: 2px solid transparent;
   border-radius: 50%;
   cursor: pointer;
@@ -183,6 +256,14 @@ body {
 .color-btn:hover { transform: scale(1.15); }
 .color-btn.active { border-color: #fff; transform: scale(1.15); }
 
+/* ── Sizes ── */
+.tool-group.sizes {
+  gap: 0.15rem;
+  padding-left: 0.3rem;
+  border-left: 1px solid #333;
+  margin-left: 0.1rem;
+}
+
 .size-btn {
   width: 30px;
   height: 30px;
@@ -190,7 +271,6 @@ body {
   border-radius: 6px;
   background: transparent;
   color: #ccc;
-  font-size: 0.7rem;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -200,7 +280,21 @@ body {
 .size-btn:hover { background: #252545; }
 .size-btn.active { background: #252545; border-color: #5b6eae; }
 
-/* Canvas area */
+.size-dot {
+  display: block;
+  background: #ccc;
+  border-radius: 50%;
+}
+
+/* ── Actions ── */
+.tool-group.actions {
+  gap: 0.15rem;
+  padding-left: 0.3rem;
+  border-left: 1px solid #333;
+  margin-left: 0.1rem;
+}
+
+/* ── Canvas area ── */
 #canvas-wrap {
   flex: 1;
   position: relative;
@@ -224,7 +318,15 @@ body {
   left: 0;
   width: 100%;
   height: 100%;
-  cursor: crosshair;
+}
+
+#laser-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 #waiting {
@@ -234,4 +336,46 @@ body {
   transform: translate(-50%, -50%);
   color: #555;
   font-size: 1.1rem;
+}
+
+/* ── Text input overlay ── */
+.text-input-overlay {
+  position: absolute;
+  background: transparent;
+  border: 1px dashed rgba(255,255,255,0.5);
+  color: #fff;
+  font-family: 'Noto Sans TC', sans-serif;
+  padding: 2px 4px;
+  outline: none;
+  resize: none;
+  min-width: 60px;
+  min-height: 1.5em;
+  z-index: 50;
+  overflow: hidden;
+  line-height: 1.3;
+}
+
+/* ── Cursors ── */
+.cursor-pen      { cursor: crosshair; }
+.cursor-highlight { cursor: crosshair; }
+.cursor-arrow    { cursor: crosshair; }
+.cursor-shape    { cursor: crosshair; }
+.cursor-text     { cursor: text; }
+.cursor-stamp    { cursor: pointer; }
+.cursor-laser    { cursor: none; }
+.cursor-eraser   { cursor: crosshair; }
+
+/* ── Mobile ── */
+@media (max-width: 700px) {
+  #toolbar {
+    gap: 0.3rem;
+    padding: 0.25rem 0.4rem;
+  }
+  .tool-group.colors { border-left: none; padding-left: 0; }
+  .tool-group.sizes { border-left: none; padding-left: 0; }
+  .tool-group.actions { border-left: none; padding-left: 0; }
+  .tool-btn { width: 30px; height: 30px; }
+  .tool-btn svg { width: 15px; height: 15px; }
+  .color-btn { width: 18px; height: 18px; }
+  .size-btn { width: 26px; height: 26px; }
 }
