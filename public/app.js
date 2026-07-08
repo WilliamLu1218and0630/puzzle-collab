@@ -10,6 +10,20 @@ socket.on('connect', () => {
   }
   document.getElementById('btn-create').disabled = false;
   document.getElementById('btn-join').disabled = false;
+
+  if (roomCode && role) {
+    socket.emit('rejoin', { code: roomCode, prevRole: role }, (res) => {
+      if (res.error) {
+        showToast('房間已關閉，返回大廳');
+        backToLobby();
+        return;
+      }
+      role = res.role;
+      strokes = res.strokes || [];
+      redrawAll();
+      showToast('已重新連線');
+    });
+  }
 });
 
 socket.on('disconnect', () => {
@@ -30,6 +44,37 @@ socket.on('connect_error', (err) => {
 // ── Helpers ──
 function genId() {
   return Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
+}
+
+function debounce(fn, ms) {
+  let t;
+  return function() { clearTimeout(t); t = setTimeout(() => fn.apply(this, arguments), ms); };
+}
+
+const MIN_POINT_DIST_SQ = 0.003 * 0.003;
+
+function simplifyRDP(pts, epsilon) {
+  if (pts.length <= 2) return pts;
+  let maxD = 0, maxI = 0;
+  const a = pts[0], b = pts[pts.length - 1];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const d = ptLineDist(pts[i], a, b);
+    if (d > maxD) { maxD = d; maxI = i; }
+  }
+  if (maxD > epsilon) {
+    const L = simplifyRDP(pts.slice(0, maxI + 1), epsilon);
+    const R = simplifyRDP(pts.slice(maxI), epsilon);
+    return L.slice(0, -1).concat(R);
+  }
+  return [a, b];
+}
+
+function ptLineDist(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy;
+  if (len2 === 0) return Math.hypot(p.x - a.x, p.y - a.y);
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
 
 // ── State ──
@@ -55,10 +100,20 @@ let localStream = null;
 let frameInterval = null;
 let framePending = false;
 const FRAME_FPS = 3;
+let offscreenCanvas = null;
+let offscreenCtx = null;
+let lastOffscreenW = 0;
+let lastOffscreenH = 0;
 
 // Laser
 const remoteLasers = new Map();
 let laserAnimFrame = null;
+let lastLaserEmit = 0;
+const LASER_THROTTLE_MS = 33;
+
+// Background buffer for shape preview / text drag
+let _bgBuffer = null;
+let _bgBufferCtx = null;
 
 // ── DOM ──
 const $ = (sel) => document.querySelector(sel);
@@ -74,6 +129,58 @@ const localVideo = $('#local-video');
 const remoteImg = $('#remote-img');
 const waiting = $('#waiting');
 const canvasWrap = $('#canvas-wrap');
+
+// ── Toast notification (replaces blocking alert) ──
+function showToast(msg, duration) {
+  duration = duration || 3000;
+  let toast = $('#toast-msg');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'toast-msg';
+    toast.style.cssText = 'position:fixed;top:24px;left:50%;transform:translateX(-50%);' +
+      'background:rgba(0,0,0,0.82);color:#fff;padding:10px 28px;border-radius:8px;' +
+      'font-size:15px;z-index:9999;pointer-events:none;transition:opacity .3s';
+    document.body.appendChild(toast);
+  }
+  toast.textContent = msg;
+  toast.style.opacity = '1';
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => { toast.style.opacity = '0'; }, duration);
+}
+
+function backToLobby() {
+  cleanupRoom();
+  role = null;
+  roomCode = null;
+  strokes = [];
+  lobby.classList.remove('hidden');
+  room.classList.add('hidden');
+}
+
+function cleanupRoom() {
+  stopSharing();
+  if (laserAnimFrame) { cancelAnimationFrame(laserAnimFrame); laserAnimFrame = null; }
+  remoteLasers.clear();
+  _bgBuffer = null;
+}
+
+function cacheBackground(excludeId) {
+  if (!_bgBuffer) {
+    _bgBuffer = document.createElement('canvas');
+    _bgBufferCtx = _bgBuffer.getContext('2d');
+  }
+  _bgBuffer.width = canvas.width;
+  _bgBuffer.height = canvas.height;
+  _bgBufferCtx.clearRect(0, 0, _bgBuffer.width, _bgBuffer.height);
+  strokes.forEach(s => {
+    if (s.id !== excludeId && !s._hidden) drawStroke(s, _bgBufferCtx);
+  });
+}
+
+function restoreFromBuffer() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (_bgBuffer) ctx.drawImage(_bgBuffer, 0, 0);
+}
 
 // ── Lobby ──
 $('#btn-create').addEventListener('click', () => {
@@ -233,8 +340,11 @@ $$('.size-btn').forEach(btn => {
 });
 
 // ── Action buttons ──
-$('#btn-undo').addEventListener('click', () => socket.emit('undo'));
-$('#btn-redo').addEventListener('click', () => socket.emit('redo'));
+let _lastUndoRedo = 0;
+function throttledUndo() { const n = Date.now(); if (n - _lastUndoRedo < 180) return; _lastUndoRedo = n; socket.emit('undo'); }
+function throttledRedo() { const n = Date.now(); if (n - _lastUndoRedo < 180) return; _lastUndoRedo = n; socket.emit('redo'); }
+$('#btn-undo').addEventListener('click', throttledUndo);
+$('#btn-redo').addEventListener('click', throttledRedo);
 $('#btn-clear').addEventListener('click', () => socket.emit('clear-all'));
 $('#btn-save').addEventListener('click', saveScreenshot);
 
@@ -244,8 +354,8 @@ document.addEventListener('keydown', (e) => {
   if (!roomCode) return;
 
   if (e.ctrlKey || e.metaKey) {
-    if (e.key === 'z' && !e.shiftKey) { e.preventDefault(); socket.emit('undo'); }
-    if (e.key === 'y' || (e.key === 'z' && e.shiftKey)) { e.preventDefault(); socket.emit('redo'); }
+    if (e.key === 'z' && !e.shiftKey) { e.preventDefault(); throttledUndo(); }
+    if (e.key === 'y' || (e.key === 'z' && e.shiftKey)) { e.preventDefault(); throttledRedo(); }
   }
   if (e.key === 'Escape') {
     commitTextInput();
@@ -289,29 +399,46 @@ $('#btn-share').addEventListener('click', async () => {
 });
 
 function startFrameRelay() {
-  const offscreen = document.createElement('canvas');
-  const offCtx = offscreen.getContext('2d');
+  offscreenCanvas = document.createElement('canvas');
+  offscreenCtx = offscreenCanvas.getContext('2d');
+  lastOffscreenW = 0;
+  lastOffscreenH = 0;
 
   frameInterval = setInterval(() => {
     if (!localStream || !localVideo.videoWidth || framePending) return;
-    offscreen.width = Math.min(localVideo.videoWidth, 1280);
-    offscreen.height = Math.round(offscreen.width * localVideo.videoHeight / localVideo.videoWidth);
-    offCtx.drawImage(localVideo, 0, 0, offscreen.width, offscreen.height);
-    offscreen.toBlob((blob) => {
+    const targetW = Math.min(localVideo.videoWidth, 1280);
+    const targetH = Math.round(targetW * localVideo.videoHeight / localVideo.videoWidth);
+    if (targetW !== lastOffscreenW || targetH !== lastOffscreenH) {
+      offscreenCanvas.width = targetW;
+      offscreenCanvas.height = targetH;
+      lastOffscreenW = targetW;
+      lastOffscreenH = targetH;
+    }
+    offscreenCtx.drawImage(localVideo, 0, 0, targetW, targetH);
+    offscreenCanvas.toBlob((blob) => {
       if (!blob) return;
       framePending = true;
       socket.emit('frame', blob, () => { framePending = false; });
-      setTimeout(() => { framePending = false; }, 2000);
+      setTimeout(() => { framePending = false; }, 3000);
     }, 'image/jpeg', 0.5);
   }, 1000 / FRAME_FPS);
 }
 
 function stopSharing() {
   if (frameInterval) { clearInterval(frameInterval); frameInterval = null; }
-  localStream = null;
+  framePending = false;
+  offscreenCanvas = null;
+  offscreenCtx = null;
+  if (localStream) {
+    localStream.getTracks().forEach(t => t.stop());
+    localStream = null;
+  }
   localVideo.srcObject = null;
-  $('#btn-share').textContent = '分享畫面';
-  $('#btn-share').disabled = false;
+  const btn = $('#btn-share');
+  if (btn) {
+    btn.textContent = '分享畫面';
+    btn.disabled = false;
+  }
   socket.emit('share-stopped');
 }
 
@@ -375,6 +502,7 @@ function onPointerDown(e) {
       deselectText();
       shapeStart = pos;
       isDrawing = true;
+      cacheBackground(null);
       break;
     case 'text':
       handleTextPointerDown(pos);
@@ -393,7 +521,11 @@ function onPointerMove(e) {
   _lastPos = pos;
 
   if (currentTool === 'laser') {
-    socket.emit('laser-move', pos);
+    const now = performance.now();
+    if (now - lastLaserEmit >= LASER_THROTTLE_MS) {
+      socket.emit('laser-move', pos);
+      lastLaserEmit = now;
+    }
     remoteLasers.set('__self__', { x: pos.x, y: pos.y, t: Date.now() });
     return;
   }
@@ -406,7 +538,8 @@ function onPointerMove(e) {
         x: pos.x - dragOffset.x,
         y: pos.y - dragOffset.y,
       };
-      redrawAll();
+      restoreFromBuffer();
+      drawStroke(stroke, ctx);
     }
     return;
   }
@@ -418,14 +551,16 @@ function onPointerMove(e) {
     case 'eraser':
     case 'highlighter':
       if (currentStroke) {
+        const lastPt = currentStroke.points[currentStroke.points.length - 1];
+        const ddx = pos.x - lastPt.x, ddy = pos.y - lastPt.y;
+        if (ddx * ddx + ddy * ddy < MIN_POINT_DIST_SQ) return;
         currentStroke.points.push(pos);
-        redrawAll();
-        drawStroke(currentStroke, ctx);
+        drawStrokeIncremental(currentStroke, ctx);
       }
       break;
     case 'arrow':
     case 'shape':
-      redrawAll();
+      restoreFromBuffer();
       drawShapePreview(pos);
       break;
   }
@@ -451,6 +586,9 @@ function onPointerUp() {
     case 'eraser':
     case 'highlighter':
       if (currentStroke && currentStroke.points.length > 1) {
+        if (currentStroke.points.length > 10) {
+          currentStroke.points = simplifyRDP(currentStroke.points, 0.0015);
+        }
         currentStroke.id = genId();
         strokes.push(currentStroke);
         socket.emit('stroke', currentStroke);
@@ -491,6 +629,29 @@ function startFreehand(pos, eraser, highlight) {
   };
 }
 
+// ── Incremental freehand draw (only the new segment) ──
+function drawStrokeIncremental(stroke, c) {
+  const pts = stroke.points;
+  if (pts.length < 2) return;
+  const w = canvas.width, h = canvas.height;
+
+  c.save();
+  if (stroke.type === 'highlighter') c.globalAlpha = 0.35;
+  if (stroke.eraser) c.globalCompositeOperation = 'destination-out';
+  c.strokeStyle = stroke.color || '#fff';
+  c.lineWidth = stroke.width * (w / 1000);
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+
+  const from = pts[pts.length - 2];
+  const to = pts[pts.length - 1];
+  c.beginPath();
+  c.moveTo(from.x * w, from.y * h);
+  c.lineTo(to.x * w, to.y * h);
+  c.stroke();
+  c.restore();
+}
+
 // ── Text tool: select / move / edit ──
 function handleTextPointerDown(pos) {
   commitTextInput();
@@ -503,6 +664,7 @@ function handleTextPointerDown(pos) {
       x: pos.x - hit.stroke.position.x,
       y: pos.y - hit.stroke.position.y,
     };
+    cacheBackground(hit.stroke.id);
     redrawAll();
   } else {
     deselectText();
@@ -588,7 +750,6 @@ function editExistingText(stroke) {
 
   activeTextInput = ta;
 
-  // Hide the stroke while editing
   stroke._hidden = true;
   redrawAll();
 }
@@ -632,7 +793,6 @@ function commitTextInput() {
   const editingId = activeTextInput._editingId;
 
   if (editingId) {
-    // Editing existing text
     const stroke = strokes.find(s => s.id === editingId);
     if (stroke) {
       stroke._hidden = false;
@@ -642,13 +802,11 @@ function commitTextInput() {
         stroke.fontSize = activeTextInput._baseFontSize;
         socket.emit('update-stroke', { id: editingId, updates: { text, color: stroke.color, fontSize: stroke.fontSize } });
       } else {
-        // Empty text = delete
         strokes = strokes.filter(s => s.id !== editingId);
         socket.emit('delete-stroke', { id: editingId });
       }
     }
   } else if (text) {
-    // New text
     const stroke = {
       id: genId(),
       type: 'text',
@@ -668,7 +826,6 @@ function commitTextInput() {
 
 function removeTextInput() {
   if (activeTextInput) {
-    // Unhide stroke if editing was cancelled
     if (activeTextInput._editingId) {
       const stroke = strokes.find(s => s.id === activeTextInput._editingId);
       if (stroke) stroke._hidden = false;
@@ -819,7 +976,6 @@ function drawTextOnCanvas(c, stroke, w, h) {
     y += scaledSize * 1.3;
   }
 
-  // Selection box
   if (stroke.id === selectedStrokeId) {
     const bounds = getTextBounds(stroke, w, h);
     c.strokeStyle = '#5b6eae';
@@ -911,8 +1067,10 @@ socket.on('laser-off', ({ userId }) => {
 });
 
 function startLaserLoop() {
+  if (laserAnimFrame) cancelAnimationFrame(laserAnimFrame);
   function tick() {
     laserAnimFrame = requestAnimationFrame(tick);
+    if (remoteLasers.size === 0) return;
     renderLasers();
   }
   tick();
@@ -957,12 +1115,22 @@ function redrawAll() {
 // ── Socket events ──
 socket.on('stroke', (stroke) => {
   strokes.push(stroke);
-  redrawAll();
+  drawStroke(stroke, ctx);
 });
 
 socket.on('full-redraw', (newStrokes) => {
   strokes = newStrokes;
   selectedStrokeId = null;
+  redrawAll();
+});
+
+socket.on('undo-ok', (newStrokes) => {
+  strokes = newStrokes;
+  redrawAll();
+});
+
+socket.on('redo-ok', (newStrokes) => {
+  strokes = newStrokes;
   redrawAll();
 });
 
@@ -978,6 +1146,18 @@ socket.on('delete-stroke', ({ id }) => {
   strokes = strokes.filter(s => s.id !== id);
   if (selectedStrokeId === id) selectedStrokeId = null;
   redrawAll();
+});
+
+socket.on('teacher-disconnected', () => {
+  if (role === 'student') {
+    showToast('老師連線中斷，等待重連中…', 10000);
+  }
+});
+
+socket.on('teacher-reconnected', () => {
+  if (role === 'student') {
+    showToast('老師已重新連線');
+  }
 });
 
 let userList = [];
@@ -1009,8 +1189,8 @@ document.addEventListener('click', (e) => {
 });
 
 socket.on('room-closed', () => {
-  alert('老師已關閉房間');
-  location.reload();
+  showToast('老師已關閉房間，3 秒後返回大廳', 3000);
+  setTimeout(() => backToLobby(), 3000);
 });
 
 // ── Screenshot ──
@@ -1066,4 +1246,4 @@ function resizeCanvas() {
   redrawAll();
 }
 
-window.addEventListener('resize', resizeCanvas);
+window.addEventListener('resize', debounce(resizeCanvas, 150));
