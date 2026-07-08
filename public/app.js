@@ -994,11 +994,11 @@ function saveScreenshot() {
     const scale = Math.min(off.width / mw, off.height / mh);
     const dw = mw * scale, dh = mh * scale;
     const dx = (off.width - dw) / 2, dy = (off.height - dh) / 2;
-    oc.fillStyle = '#111';
+    oc.fillStyle = '#fff';
     oc.fillRect(0, 0, off.width, off.height);
     oc.drawImage(bgEl, dx, dy, dw, dh);
   } else {
-    oc.fillStyle = '#111';
+    oc.fillStyle = '#fff';
     oc.fillRect(0, 0, off.width, off.height);
   }
 
