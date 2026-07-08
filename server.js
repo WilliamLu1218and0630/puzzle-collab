@@ -110,6 +110,11 @@ io.on('connection', (socket) => {
     io.to(currentRoom).emit('full-redraw', []);
   });
 
+  socket.on('share-stopped', () => {
+    if (!currentRoom || role !== 'teacher') return;
+    socket.to(currentRoom).emit('share-stopped');
+  });
+
   socket.on('laser-move', (pos) => {
     if (!currentRoom) return;
     socket.to(currentRoom).emit('laser-move', { userId: socket.id, ...pos });

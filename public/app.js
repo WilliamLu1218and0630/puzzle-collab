@@ -312,6 +312,7 @@ function stopSharing() {
   localVideo.srcObject = null;
   $('#btn-share').textContent = '分享畫面';
   $('#btn-share').disabled = false;
+  socket.emit('share-stopped');
 }
 
 // ── Receive frames (student) ──
@@ -324,6 +325,13 @@ socket.on('frame', (data) => {
   prevBlobUrl = URL.createObjectURL(blob);
   remoteImg.src = prevBlobUrl;
   waiting.classList.add('hidden');
+});
+
+socket.on('share-stopped', () => {
+  if (role !== 'student') return;
+  if (prevBlobUrl) { URL.revokeObjectURL(prevBlobUrl); prevBlobUrl = null; }
+  remoteImg.src = '';
+  waiting.classList.remove('hidden');
 });
 
 // ── Drawing: pointer events ──
