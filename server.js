@@ -98,5 +98,5 @@ io.on('connection', (socket) => {
 
 const PORT = process.env.PORT || 3030;
 server.listen(PORT, () => {
-  console.log(`Puzzle Collab running on http://localhost:${PORT}`);
+  console.log(`LiveBoard running on http://localhost:${PORT}`);
 });

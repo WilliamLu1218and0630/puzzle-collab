@@ -10,7 +10,7 @@ function assert(cond, msg) {
 }
 
 async function run() {
-  console.log('\n=== Puzzle Collab Test ===\n');
+  console.log('\n=== LiveBoard Test ===\n');
 
   // 1. Teacher creates room
   console.log('[ Room creation ]');

@@ -1,5 +1,5 @@
 {
-  "name": "puzzle-collab",
+  "name": "liveboard",
   "version": "1.0.0",
   "description": "即時協作畫板 — 教學用螢幕分享 + 註記同步",
   "main": "server.js",
